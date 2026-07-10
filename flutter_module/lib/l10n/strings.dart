@@ -41,6 +41,8 @@ class S {
   String deleteConfirm(String name) => 'Delete "$name"?';
   String get name => 'Name';
   String get subscriptionUrl => 'Subscription URL';
+  String get pasteFromClipboard => 'Paste from clipboard';
+  String get clipboardEmpty => 'Clipboard is empty';
   String get cancel => 'Cancel';
   String get save => 'Save';
   String get add => 'Add';
@@ -52,9 +54,17 @@ class S {
   String refreshFailed(String err) => 'Refresh failed: $err';
   String get proxies => 'proxies';
   String get editYaml => 'Edit YAML';
+  String get addFromUrl => 'Add from URL';
+  String get importFromFile => 'Import from file';
+  String get export => 'Export';
+  String configImported(String name) => 'Imported "$name"';
+  String importFailed(String err) => 'Import failed: $err';
+  String get exportSaved => 'Config exported';
+  String exportFailed(String err) => 'Export failed: $err';
   String get yamlValid => 'Valid YAML';
   String yamlInvalid(int line, int col, String msg) =>
       'Line $line, Col $col: $msg';
+  String configInvalid(String msg) => 'Invalid config: $msg';
   String get revert => 'Revert';
   String get revertConfirm => 'Revert to last downloaded version?';
   String get discardChanges => 'Discard unsaved changes?';
@@ -81,6 +91,7 @@ class S {
   String get settings => 'Settings';
   String get general => 'General';
   String get version => 'Version';
+  String get engine => 'Engine';
   String get network => 'Network';
   String get dnsServer => 'DNS Server';
   String get dnsBuiltIn => 'DoH via tun2socks';
@@ -245,6 +256,10 @@ class _Zh extends S {
   @override
   String get subscriptionUrl => '订阅链接';
   @override
+  String get pasteFromClipboard => '从剪贴板粘贴';
+  @override
+  String get clipboardEmpty => '剪贴板为空';
+  @override
   String get cancel => '取消';
   @override
   String get save => '保存';
@@ -267,9 +282,25 @@ class _Zh extends S {
   @override
   String get editYaml => '编辑 YAML';
   @override
+  String get addFromUrl => '从链接添加';
+  @override
+  String get importFromFile => '从文件导入';
+  @override
+  String get export => '导出';
+  @override
+  String configImported(String name) => '已导入 "$name"';
+  @override
+  String importFailed(String err) => '导入失败：$err';
+  @override
+  String get exportSaved => '配置已导出';
+  @override
+  String exportFailed(String err) => '导出失败：$err';
+  @override
   String get yamlValid => 'YAML 格式正确';
   @override
   String yamlInvalid(int line, int col, String msg) => '第 $line 行第 $col 列：$msg';
+  @override
+  String configInvalid(String msg) => '配置无效：$msg';
   @override
   String get revert => '还原';
   @override
@@ -318,6 +349,8 @@ class _Zh extends S {
   String get general => '通用';
   @override
   String get version => '版本';
+  @override
+  String get engine => '引擎';
   @override
   String get network => '网络';
   @override

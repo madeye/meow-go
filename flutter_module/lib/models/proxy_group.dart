@@ -143,4 +143,18 @@ class ProxiesResult {
       return const ProxiesResult(groups: {}, proxies: {});
     }
   }
+
+  /// The user-selectable proxy groups, sorted by name. Mirrors meow-ios's
+  /// `ProxyGroupModel.build`: hides the top-level `GLOBAL` aggregator (it's
+  /// not a user-facing selector) and orders groups deterministically — the
+  /// `/proxies` map order is non-deterministic (Go/Rust map iteration).
+  List<ProxyGroup> get selectableGroups {
+    final list = groups.values
+        .where((g) => g.name != 'GLOBAL' && _kGroupTypes.contains(g.type))
+        .toList();
+    list.sort(
+      (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+    );
+    return list;
+  }
 }

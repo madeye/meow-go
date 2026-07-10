@@ -181,7 +181,7 @@ class _ProxyGroupsSectionState extends State<ProxyGroupsSection> {
       );
     }
 
-    final groups = _result?.groups.values.toList() ?? [];
+    final groups = _result?.selectableGroups ?? [];
 
     if (groups.isEmpty) {
       return SliverFillRemaining(

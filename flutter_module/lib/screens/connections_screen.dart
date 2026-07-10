@@ -166,7 +166,9 @@ class _ConnectionsScreenState extends State<ConnectionsScreen>
           ? Center(
               child: Text(
                 s.noConnections,
-                style: const TextStyle(color: Colors.white38),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
             )
           : ListView.builder(
@@ -222,6 +224,7 @@ class _ConnectionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
     final m = conn.metadata;
     final host = m.host.isNotEmpty ? m.host : m.destinationIP;
     final hostPort = m.destinationPort.isNotEmpty
@@ -247,16 +250,16 @@ class _ConnectionTile extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 text: TextSpan(
-                  style: const TextStyle(fontSize: 11, color: Colors.white54),
+                  style: TextStyle(fontSize: 11, color: muted),
                   children: [
                     for (int i = 0; i < chains.length; i++) ...[
                       if (i > 0) const TextSpan(text: ' → '),
                       TextSpan(
                         text: chains[i],
                         style: i == chains.length - 1
-                            ? const TextStyle(
+                            ? TextStyle(
                                 fontWeight: FontWeight.bold,
-                                color: Colors.white70,
+                                color: Theme.of(context).colorScheme.onSurface,
                               )
                             : null,
                       ),
@@ -270,7 +273,7 @@ class _ConnectionTile extends StatelessWidget {
               conn.rulePayload.isNotEmpty
                   ? '${conn.rule}: ${conn.rulePayload}'
                   : conn.rule,
-              style: const TextStyle(fontSize: 11, color: Colors.white38),
+              style: TextStyle(fontSize: 11, color: muted),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -291,7 +294,7 @@ class _ConnectionTile extends StatelessWidget {
           if (duration.isNotEmpty)
             Text(
               duration,
-              style: const TextStyle(fontSize: 10, color: Colors.white38),
+              style: TextStyle(fontSize: 10, color: muted),
             ),
         ],
       ),

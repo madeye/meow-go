@@ -129,7 +129,7 @@ class _DiagTileState extends State<_DiagTile> {
   Widget build(BuildContext context) {
     final s = S.of(context);
     final resultColor = _result == null
-        ? Colors.white38
+        ? Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.5)
         : _result!.startsWith('OK')
         ? Colors.greenAccent
         : Colors.redAccent;
@@ -157,9 +157,9 @@ class _DiagTileState extends State<_DiagTile> {
                       const SizedBox(height: 2),
                       Text(
                         widget.description,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11,
-                          color: Colors.white54,
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
                       ),
                     ],

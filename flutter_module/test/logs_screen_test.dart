@@ -38,7 +38,9 @@ void main() {
       ));
       controller.add(const LogEntry(
           type: 'INFO', payload: 'engine started', time: ''));
+      // Entries are batched and flushed every 200ms — advance past that.
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
       expect(find.text('engine started'), findsOneWidget);
       expect(find.text('No logs yet'), findsNothing);
       await controller.close();
@@ -53,6 +55,7 @@ void main() {
       ));
       controller.add(const LogEntry(type: 'INFO', payload: 'hello', time: ''));
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
       expect(find.text('hello'), findsOneWidget);
 
       await tester.tap(find.byIcon(Icons.delete_outline));
@@ -104,6 +107,7 @@ void main() {
       ));
       controller.add(const LogEntry(type: 'ERROR', payload: 'fail', time: ''));
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
       // The badge text for an ERROR entry should be 'ERRO' (truncated to 4)
       expect(find.text('ERRO'), findsOneWidget);
       await controller.close();
@@ -122,6 +126,7 @@ void main() {
         controller.add(LogEntry(type: 'INFO', payload: 'msg$i', time: ''));
       }
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
 
       // Only 1000 items should be in the list
       final listView = tester.widget<ListView>(find.byType(ListView));

@@ -32,6 +32,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _allowLan = false;
   bool _ipv6 = false;
   String? _version;
+  String? _appVersion;
   int? _memInuse;
   int? _memOsLimit;
   String _dohServer = '';
@@ -52,7 +53,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _loadMeta() async {
-    // Version
+    // App version (what the user expects under "Version")
+    try {
+      final v = await _method.invokeMethod<String>('getAppVersion');
+      if (mounted) setState(() => _appVersion = v);
+    } catch (_) {}
+    // Embedded engine version
     try {
       final v = await _method.invokeMethod<String>('getVersion');
       if (mounted) setState(() => _version = v);
@@ -100,6 +106,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ListTile(
             leading: const Icon(Icons.info_outline),
             title: Text(s.version),
+            subtitle: Text(_appVersion ?? s.versionUnavailable),
+          ),
+          ListTile(
+            leading: const Icon(Icons.memory),
+            title: Text(s.engine),
             subtitle: Text(_version ?? s.versionUnavailable),
           ),
           ListTile(

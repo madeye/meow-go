@@ -4,10 +4,25 @@ class ProxyHistory {
 
   const ProxyHistory({required this.time, required this.delay});
 
-  factory ProxyHistory.fromJson(Map<String, dynamic> json) => ProxyHistory(
-        time: json['time'] as String? ?? '',
-        delay: json['delay'] as int? ?? 0,
-      );
+  factory ProxyHistory.fromJson(Map<String, dynamic> json) {
+    // Handle both string time (mihomo-go) and struct time (mihomo-rust)
+    String timeStr;
+    final rawTime = json['time'];
+    if (rawTime is String) {
+      timeStr = rawTime;
+    } else if (rawTime is Map<String, dynamic>) {
+      // Rust SystemTime: {"secs_since_epoch": N, "nanos_since_epoch": N}
+      final secs = rawTime['secs_since_epoch'] as int? ?? 0;
+      timeStr =
+          DateTime.fromMillisecondsSinceEpoch(secs * 1000).toIso8601String();
+    } else {
+      timeStr = '';
+    }
+    return ProxyHistory(
+      time: timeStr,
+      delay: json['delay'] as int? ?? 0,
+    );
+  }
 }
 
 class Proxy {
