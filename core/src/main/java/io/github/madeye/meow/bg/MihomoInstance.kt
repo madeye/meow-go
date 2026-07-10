@@ -1,5 +1,7 @@
 package io.github.madeye.meow.bg
 
+import android.content.Context
+import io.github.madeye.meow.Core
 import io.github.madeye.meow.aidl.TrafficStats
 import io.github.madeye.meow.core.MihomoEngine
 import io.github.madeye.meow.core.Tun2SocksCore
@@ -9,6 +11,52 @@ import timber.log.Timber
 import java.io.File
 
 class MihomoInstance(val profile: ClashProfile) {
+    companion object {
+        /// The mihomo engine home dir — where config.yaml and the GeoX
+        /// databases live. Shared by the VPN start path and offline config
+        /// validation (import / YAML editor).
+        fun homeDir(): File =
+            File(Core.deviceStorage.noBackupFilesDir, "mihomo").apply { mkdirs() }
+
+        /// Seed the engine home with bundled GeoX data and point the Go
+        /// engine at it so `validateConfig` can resolve GEOIP/GEOSITE rules
+        /// even while the VPN (and thus the engine) is off.
+        fun prepareEngineHome(context: Context): File {
+            val dir = homeDir()
+            copyGeoxAssets(context, dir)
+            MihomoEngine.nativeSetHomeDir(dir.absolutePath)
+            return dir
+        }
+
+        // Copy bundled GeoX data (geoip.metadb, geosite.dat, country.mmdb,
+        // GeoLite2-ASN.mmdb) from assets/geox into the mihomo home dir on
+        // first start. Files that already exist are left alone so the user
+        // can update them via mihomo's auto-update path without us clobbering
+        // the newer copy every connect.
+        fun copyGeoxAssets(context: Context, configDir: File) {
+            val files = listOf(
+                "geoip.metadb",
+                "geosite.dat",
+                "country.mmdb",
+                "GeoLite2-ASN.mmdb",
+            )
+            for (name in files) {
+                val target = File(configDir, name)
+                if (target.exists() && target.length() > 0) continue
+                try {
+                    context.assets.open("geox/$name").use { input ->
+                        target.outputStream().use { output ->
+                            input.copyTo(output)
+                        }
+                    }
+                    Timber.d("MihomoInstance: seeded $name from assets (${target.length()} bytes)")
+                } catch (e: Exception) {
+                    Timber.w(e, "MihomoInstance: failed to seed $name from assets")
+                }
+            }
+        }
+    }
+
     val profileName: String get() = profile.name
 
     private var prevTx: Long = 0
@@ -69,34 +117,6 @@ class MihomoInstance(val profile: ClashProfile) {
         MihomoEngine.nativeStopEngine()
         MihomoEngine.nativeSetProtect(null)
         Timber.d("MihomoInstance: engine stopped")
-    }
-
-    // Copy bundled GeoX data (geoip.metadb, geosite.dat, country.mmdb,
-    // GeoLite2-ASN.mmdb) from assets/geox into the mihomo home dir on
-    // first start. Files that already exist are left alone so the user
-    // can update them via mihomo's auto-update path without us clobbering
-    // the newer copy every connect.
-    private fun copyGeoxAssets(context: android.content.Context, configDir: File) {
-        val files = listOf(
-            "geoip.metadb",
-            "geosite.dat",
-            "country.mmdb",
-            "GeoLite2-ASN.mmdb",
-        )
-        for (name in files) {
-            val target = File(configDir, name)
-            if (target.exists() && target.length() > 0) continue
-            try {
-                context.assets.open("geox/$name").use { input ->
-                    target.outputStream().use { output ->
-                        input.copyTo(output)
-                    }
-                }
-                Timber.d("MihomoInstance: seeded $name from assets (${target.length()} bytes)")
-            } catch (e: Exception) {
-                Timber.w(e, "MihomoInstance: failed to seed $name from assets")
-            }
-        }
     }
 
     // Build the dns: section for config.yaml. mihomo's own resolver stays

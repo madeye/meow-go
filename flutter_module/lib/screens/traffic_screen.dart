@@ -6,6 +6,7 @@ import '../services/vpn_channel.dart';
 import '../services/traffic_history.dart';
 import '../models/vpn_state.dart';
 import '../models/traffic_stats.dart';
+import '../theme/app_theme.dart';
 
 class TrafficScreen extends StatefulWidget {
   const TrafficScreen({super.key});
@@ -86,6 +87,8 @@ class _TrafficScreenState extends State<TrafficScreen> {
     final isOn = _state == VpnState.connected;
     final todayTraffic = _history.today;
     final monthTraffic = _history.thisMonth;
+    final theme = Theme.of(context);
+    final meow = theme.extension<MeowColors>()!;
 
     return Scaffold(
       appBar: AppBar(title: Text(s.traffic)),
@@ -105,7 +108,7 @@ class _TrafficScreenState extends State<TrafficScreen> {
                 child: _UsageCard(
                   label: s.today,
                   icon: Icons.today,
-                  color: Colors.amber,
+                  color: meow.upload,
                   tx: todayTraffic.tx,
                   rx: todayTraffic.rx,
                 ),
@@ -115,7 +118,7 @@ class _TrafficScreenState extends State<TrafficScreen> {
                 child: _UsageCard(
                   label: s.thisMonth,
                   icon: Icons.calendar_month,
-                  color: Colors.orange,
+                  color: theme.colorScheme.tertiary,
                   tx: monthTraffic.tx,
                   rx: monthTraffic.rx,
                 ),
@@ -150,7 +153,7 @@ class _TrafficScreenState extends State<TrafficScreen> {
               Expanded(
                 child: _StatCard(
                   icon: Icons.arrow_upward,
-                  color: Colors.blue,
+                  color: meow.upload,
                   label: s.upload,
                   value: _formatBytes(_sessionUpload),
                   rate: _traffic.txRateStr,
@@ -160,7 +163,7 @@ class _TrafficScreenState extends State<TrafficScreen> {
               Expanded(
                 child: _StatCard(
                   icon: Icons.arrow_downward,
-                  color: Colors.green,
+                  color: meow.download,
                   label: s.download,
                   value: _formatBytes(_sessionDownload),
                   rate: _traffic.rxRateStr,
@@ -217,9 +220,10 @@ class _StatusIndicator extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = S.of(context);
     final theme = Theme.of(context);
+    final meow = theme.extension<MeowColors>()!;
     final color = connected
-        ? theme.colorScheme.primary
-        : theme.colorScheme.outline;
+        ? meow.connected
+        : theme.colorScheme.onSurfaceVariant;
     return Row(
       children: [
         Container(
@@ -298,13 +302,14 @@ class _UsageCard extends StatelessWidget {
             const SizedBox(height: 4),
             Builder(builder: (context) {
               final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+              final meow = Theme.of(context).extension<MeowColors>()!;
               return Row(
                 children: [
-                  Icon(Icons.arrow_upward, size: 12, color: Colors.blue.withAlpha(180)),
+                  Icon(Icons.arrow_upward, size: 12, color: meow.upload.withAlpha(180)),
                   const SizedBox(width: 2),
                   Text(_TrafficScreenState._formatBytes(tx), style: TextStyle(fontSize: 11, color: muted)),
                   const SizedBox(width: 8),
-                  Icon(Icons.arrow_downward, size: 12, color: Colors.green.withAlpha(180)),
+                  Icon(Icons.arrow_downward, size: 12, color: meow.download.withAlpha(180)),
                   const SizedBox(width: 2),
                   Text(_TrafficScreenState._formatBytes(rx), style: TextStyle(fontSize: 11, color: muted)),
                 ],
@@ -403,6 +408,8 @@ class _DailyChartState extends State<_DailyChart> {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final meow = Theme.of(context).extension<MeowColors>()!;
     final allDays = _getAllDays();
     final selected = _selectedIndex != null && _selectedIndex! < allDays.length
         ? allDays[_selectedIndex!]
@@ -424,18 +431,18 @@ class _DailyChartState extends State<_DailyChart> {
                         style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                       ),
                       const SizedBox(width: 12),
-                      Icon(Icons.arrow_upward, size: 11, color: Colors.blue.withAlpha(200)),
+                      Icon(Icons.arrow_upward, size: 11, color: meow.upload.withAlpha(200)),
                       const SizedBox(width: 2),
                       Text(
                         _TrafficScreenState._formatBytes(selected.tx),
-                        style: const TextStyle(fontSize: 11, color: Colors.blue, fontFeatures: [FontFeature.tabularFigures()]),
+                        style: TextStyle(fontSize: 11, color: meow.upload, fontFeatures: const [FontFeature.tabularFigures()]),
                       ),
                       const SizedBox(width: 10),
-                      Icon(Icons.arrow_downward, size: 11, color: Colors.green.withAlpha(200)),
+                      Icon(Icons.arrow_downward, size: 11, color: meow.download.withAlpha(200)),
                       const SizedBox(width: 2),
                       Text(
                         _TrafficScreenState._formatBytes(selected.rx),
-                        style: const TextStyle(fontSize: 11, color: Colors.green, fontFeatures: [FontFeature.tabularFigures()]),
+                        style: TextStyle(fontSize: 11, color: meow.download, fontFeatures: const [FontFeature.tabularFigures()]),
                       ),
                       const SizedBox(width: 10),
                       Icon(Icons.swap_vert, size: 11, color: Theme.of(context).colorScheme.onSurfaceVariant),
@@ -480,8 +487,12 @@ class _DailyChartState extends State<_DailyChart> {
                 selectedIndex: _selectedIndex,
                 uploadLabel: S.of(context).upload,
                 downloadLabel: S.of(context).download,
-                gridColor: Theme.of(context).colorScheme.outlineVariant,
-                labelColor: Theme.of(context).colorScheme.onSurfaceVariant,
+                gridColor: cs.outlineVariant,
+                labelColor: cs.onSurfaceVariant,
+                emphasisColor: cs.onSurface,
+                highlightColor: cs.onSurface.withValues(alpha: 0.06),
+                uploadColor: meow.upload,
+                downloadColor: meow.download,
               ),
             ),
           ),
@@ -498,6 +509,10 @@ class _DailyChartPainter extends CustomPainter {
   final String downloadLabel;
   final Color gridColor;
   final Color labelColor;
+  final Color emphasisColor;
+  final Color highlightColor;
+  final Color uploadColor;
+  final Color downloadColor;
   _DailyChartPainter({
     required this.days,
     this.selectedIndex,
@@ -505,6 +520,10 @@ class _DailyChartPainter extends CustomPainter {
     required this.downloadLabel,
     required this.gridColor,
     required this.labelColor,
+    required this.emphasisColor,
+    required this.highlightColor,
+    required this.uploadColor,
+    required this.downloadColor,
   });
 
   @override
@@ -547,7 +566,7 @@ class _DailyChartPainter extends CustomPainter {
       final x = leftMargin + (chartW / barCount) * i + gap / 2;
       final isSelected = i == selectedIndex;
 
-      // Download (green) on bottom, Upload (blue) on top
+      // Download on bottom, upload on top.
       final rxH = (d.rx / maxTotal) * chartH;
       final txH = (d.tx / maxTotal) * chartH;
 
@@ -558,7 +577,7 @@ class _DailyChartPainter extends CustomPainter {
       if (isSelected) {
         final highlightRect = Rect.fromLTWH(
           leftMargin + (chartW / barCount) * i, 0, chartW / barCount, chartH);
-        canvas.drawRect(highlightRect, Paint()..color = labelColor.withAlpha(15));
+        canvas.drawRect(highlightRect, Paint()..color = highlightColor);
       }
 
       // Download bar
@@ -567,7 +586,7 @@ class _DailyChartPainter extends CustomPainter {
           Rect.fromLTWH(x, chartH - rxH, barWidth, rxH),
           const Radius.circular(1.5),
         );
-        canvas.drawRRect(rxRect, Paint()..color = Colors.green.withAlpha(rxAlpha));
+        canvas.drawRRect(rxRect, Paint()..color = downloadColor.withAlpha(rxAlpha));
       }
 
       // Upload bar (stacked on top)
@@ -576,7 +595,7 @@ class _DailyChartPainter extends CustomPainter {
           Rect.fromLTWH(x, chartH - rxH - txH, barWidth, txH),
           const Radius.circular(1.5),
         );
-        canvas.drawRRect(txRect, Paint()..color = Colors.blue.withAlpha(txAlpha));
+        canvas.drawRRect(txRect, Paint()..color = uploadColor.withAlpha(txAlpha));
       }
 
       // X-axis labels (show every 5 days, last day, and selected)
@@ -586,7 +605,7 @@ class _DailyChartPainter extends CustomPainter {
           canvas,
           dateLabel,
           Offset(x - 2, chartH + 4),
-          TextStyle(color: labelColor, fontSize: 8,
+          TextStyle(color: isSelected ? emphasisColor : labelColor, fontSize: 8,
               fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal),
           40,
         );
@@ -597,13 +616,13 @@ class _DailyChartPainter extends CustomPainter {
     final legendY = h - 8;
     canvas.drawRRect(
       RRect.fromRectAndRadius(Rect.fromLTWH(w / 2 - 80, legendY - 5, 10, 10), const Radius.circular(2)),
-      Paint()..color = Colors.blue.withAlpha(180),
+      Paint()..color = uploadColor.withAlpha(180),
     );
     _drawText(canvas, uploadLabel, Offset(w / 2 - 66, legendY - 7), TextStyle(color: labelColor, fontSize: 10), 50);
 
     canvas.drawRRect(
       RRect.fromRectAndRadius(Rect.fromLTWH(w / 2 + 10, legendY - 5, 10, 10), const Radius.circular(2)),
-      Paint()..color = Colors.green.withAlpha(180),
+      Paint()..color = downloadColor.withAlpha(180),
     );
     _drawText(canvas, downloadLabel, Offset(w / 2 + 24, legendY - 7), TextStyle(color: labelColor, fontSize: 10), 60);
   }
@@ -646,6 +665,7 @@ class _SpeedChart extends StatelessWidget {
     }
 
     final s = S.of(context);
+    final meow = Theme.of(context).extension<MeowColors>()!;
     return CustomPaint(
       size: const Size(double.infinity, 200),
       painter: _ChartPainter(
@@ -655,6 +675,8 @@ class _SpeedChart extends StatelessWidget {
         downloadLabel: s.download,
         gridColor: Theme.of(context).colorScheme.outlineVariant,
         labelColor: Theme.of(context).colorScheme.onSurfaceVariant,
+        uploadColor: meow.upload,
+        downloadColor: meow.download,
       ),
     );
   }
@@ -667,6 +689,8 @@ class _ChartPainter extends CustomPainter {
   final String downloadLabel;
   final Color gridColor;
   final Color labelColor;
+  final Color uploadColor;
+  final Color downloadColor;
 
   _ChartPainter({
     required this.samples,
@@ -675,6 +699,8 @@ class _ChartPainter extends CustomPainter {
     required this.downloadLabel,
     required this.gridColor,
     required this.labelColor,
+    required this.uploadColor,
+    required this.downloadColor,
   });
 
   @override
@@ -700,8 +726,8 @@ class _ChartPainter extends CustomPainter {
       _drawText(canvas, _formatRate(val.toInt()), Offset(0, y - 6), yLabelStyle, margin - 4);
     }
 
-    _drawLine(canvas, samples.map((s) => s.txRate).toList(), Colors.blue, margin, chartW, chartH);
-    _drawLine(canvas, samples.map((s) => s.rxRate).toList(), Colors.green, margin, chartW, chartH);
+    _drawLine(canvas, samples.map((s) => s.txRate).toList(), uploadColor, margin, chartW, chartH);
+    _drawLine(canvas, samples.map((s) => s.rxRate).toList(), downloadColor, margin, chartW, chartH);
     _drawLegend(canvas, size);
   }
 
@@ -743,10 +769,10 @@ class _ChartPainter extends CustomPainter {
 
   void _drawLegend(Canvas canvas, Size size) {
     final y = size.height - 10;
-    canvas.drawCircle(Offset(size.width / 2 - 60, y), 4, Paint()..color = Colors.blue);
+    canvas.drawCircle(Offset(size.width / 2 - 60, y), 4, Paint()..color = uploadColor);
     _drawText(canvas, uploadLabel, Offset(size.width / 2 - 52, y - 6),
         TextStyle(color: labelColor, fontSize: 10), 50);
-    canvas.drawCircle(Offset(size.width / 2 + 20, y), 4, Paint()..color = Colors.green);
+    canvas.drawCircle(Offset(size.width / 2 + 20, y), 4, Paint()..color = downloadColor);
     _drawText(canvas, downloadLabel, Offset(size.width / 2 + 28, y - 6),
         TextStyle(color: labelColor, fontSize: 10), 60);
   }

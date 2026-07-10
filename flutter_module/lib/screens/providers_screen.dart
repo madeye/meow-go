@@ -89,7 +89,9 @@ class _ProvidersScreenState extends State<ProvidersScreen> {
           ? Center(
               child: Text(
                 s.noProviders,
-                style: const TextStyle(color: Colors.white38),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
             )
           : ListView(
@@ -179,7 +181,10 @@ class _ProxyProviderTileState extends State<_ProxyProviderTile> {
       ),
       subtitle: Text(
         '${p.vehicleType} · ${s.providerProxyCount(p.proxies.length)} · ${widget.formatDate(p.updatedAt)}',
-        style: const TextStyle(fontSize: 11, color: Colors.white54),
+        style: TextStyle(
+          fontSize: 11,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
       ),
       trailing: TextButton(
         onPressed: _updating ? null : _onUpdate,
@@ -230,7 +235,10 @@ class _RuleProviderTileState extends State<_RuleProviderTile> {
       ),
       subtitle: Text(
         '${p.vehicleType} · ${p.behavior} · ${s.providerRuleCount(p.ruleCount)} · ${widget.formatDate(p.updatedAt)}',
-        style: const TextStyle(fontSize: 11, color: Colors.white54),
+        style: TextStyle(
+          fontSize: 11,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
       ),
       trailing: TextButton(
         onPressed: _updating ? null : _onUpdate,

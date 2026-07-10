@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../app.dart' show notifyProfileChanged;
 import '../l10n/strings.dart';
 import '../services/vpn_channel.dart';
@@ -34,6 +35,20 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
     if (notify) notifyProfileChanged();
   }
 
+  Future<T> _runWithProgress<T>(Future<T> Function() task) async {
+    if (!mounted) return task();
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(child: CircularProgressIndicator()),
+    );
+    try {
+      return await task();
+    } finally {
+      if (mounted) Navigator.of(context, rootNavigator: true).pop();
+    }
+  }
+
   Future<void> _addSubscription() async {
     final result = await showDialog<Map<String, String>>(
       context: context,
@@ -41,7 +56,9 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
     );
     if (result != null) {
       try {
-        await _vpn.addSubscription(result['name']!, result['url']!);
+        await _runWithProgress(
+          () => _vpn.addSubscription(result['name']!, result['url']!),
+        );
         await _load(notify: true);
       } catch (e) {
         if (mounted) {
@@ -53,10 +70,39 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
     }
   }
 
+  Future<void> _importConfig() async {
+    final s = S.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final profile = await _vpn.importConfig();
+      if (profile == null) return; // cancelled
+      await _load(notify: true);
+      messenger.showSnackBar(
+        SnackBar(content: Text(s.configImported(profile.name))),
+      );
+    } catch (e) {
+      final msg = e is PlatformException ? (e.message ?? e.code) : e.toString();
+      messenger.showSnackBar(SnackBar(content: Text(s.importFailed(msg))));
+    }
+  }
+
+  Future<void> _exportConfig(ClashProfile profile) async {
+    final s = S.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final ok = await _vpn.exportConfig(profile.name, profile.yamlContent);
+      if (!ok) return; // cancelled
+      messenger.showSnackBar(SnackBar(content: Text(s.exportSaved)));
+    } catch (e) {
+      final msg = e is PlatformException ? (e.message ?? e.code) : e.toString();
+      messenger.showSnackBar(SnackBar(content: Text(s.exportFailed(msg))));
+    }
+  }
+
   Future<void> _editSubscription(ClashProfile profile) async {
     final result = await showDialog<Map<String, String>>(
       context: context,
-      builder: (_) => _SubscriptionDialog(name: profile.name, url: profile.url),
+      builder: (_) => _SubscriptionDialog(profile: profile),
     );
     if (result != null) {
       try {
@@ -103,7 +149,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
 
   Future<void> _refreshSubscription(ClashProfile profile) async {
     try {
-      await _vpn.refreshSubscription(profile.id);
+      await _runWithProgress(() => _vpn.refreshSubscription(profile.id));
       await _load(notify: true);
       if (mounted) {
         final s = S.of(context);
@@ -127,10 +173,10 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
   }
 
   Future<void> _editYaml(ClashProfile profile) async {
-    final saved = await Navigator.of(context).push<bool>(
+    final changed = await Navigator.of(context).push<bool>(
       MaterialPageRoute(builder: (_) => YamlEditorScreen(profile: profile)),
     );
-    if (saved == true) await _load(notify: true);
+    if (changed == true) await _load(notify: true);
   }
 
   @override
@@ -143,7 +189,9 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
           IconButton(
             icon: const Icon(Icons.refresh),
             onPressed: () async {
-              await _vpn.refreshAll();
+              try {
+                await _runWithProgress(() => _vpn.refreshAll());
+              } catch (_) {}
               await _load(notify: true);
             },
           ),
@@ -154,7 +202,35 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
               context,
             ).push(MaterialPageRoute(builder: (_) => const ProvidersScreen())),
           ),
-          IconButton(icon: const Icon(Icons.add), onPressed: _addSubscription),
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.add),
+            onSelected: (v) {
+              switch (v) {
+                case 'url':
+                  _addSubscription();
+                case 'file':
+                  _importConfig();
+              }
+            },
+            itemBuilder: (_) => [
+              PopupMenuItem(
+                value: 'url',
+                child: ListTile(
+                  leading: const Icon(Icons.link),
+                  title: Text(s.addFromUrl),
+                  contentPadding: EdgeInsets.zero,
+                ),
+              ),
+              PopupMenuItem(
+                value: 'file',
+                child: ListTile(
+                  leading: const Icon(Icons.file_open_outlined),
+                  title: Text(s.importFromFile),
+                  contentPadding: EdgeInsets.zero,
+                ),
+              ),
+            ],
+          ),
         ],
       ),
       body: _loading
@@ -164,11 +240,19 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(Icons.cloud_off, size: 64, color: Colors.white24),
+                  Icon(
+                    Icons.cloud_off,
+                    size: 64,
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+                  ),
                   const SizedBox(height: 16),
                   Text(
                     s.noSubscriptions,
-                    style: const TextStyle(color: Colors.white38),
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                   ),
                   const SizedBox(height: 16),
                   FilledButton.icon(
@@ -190,6 +274,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
                   onDelete: () => _deleteSubscription(_profiles[i]),
                   onRefresh: () => _refreshSubscription(_profiles[i]),
                   onEditYaml: () => _editYaml(_profiles[i]),
+                  onExport: () => _exportConfig(_profiles[i]),
                 ),
               ),
             ),
@@ -197,13 +282,14 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
   }
 }
 
-class _ProfileTile extends StatefulWidget {
+class _ProfileTile extends StatelessWidget {
   final ClashProfile profile;
   final VoidCallback onSelect;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
   final VoidCallback onRefresh;
   final VoidCallback onEditYaml;
+  final VoidCallback onExport;
 
   const _ProfileTile({
     required this.profile,
@@ -212,32 +298,31 @@ class _ProfileTile extends StatefulWidget {
     required this.onDelete,
     required this.onRefresh,
     required this.onEditYaml,
+    required this.onExport,
   });
 
   @override
-  State<_ProfileTile> createState() => _ProfileTileState();
-}
-
-class _ProfileTileState extends State<_ProfileTile> {
-  @override
   Widget build(BuildContext context) {
     final s = S.of(context);
-    final p = widget.profile;
+    final p = profile;
     final updated = p.lastUpdated > 0
-        ? DateTime.fromMillisecondsSinceEpoch(p.lastUpdated * 1000)
+        ? DateTime.fromMillisecondsSinceEpoch(p.lastUpdated)
         : null;
+    final cs = Theme.of(context).colorScheme;
 
+    // The proxy/group inventory is no longer derived by parsing YAML in Dart;
+    // it's surfaced live on the Home tab from the engine REST API. This tile
+    // only manages the subscription itself (select / edit / refresh / delete).
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       child: ListTile(
         leading: Icon(
           p.selected ? Icons.check_circle : Icons.circle_outlined,
-          color: p.selected ? Colors.greenAccent : Colors.white38,
+          color: p.selected
+              ? cs.primary
+              : cs.onSurfaceVariant.withValues(alpha: 0.5),
         ),
-        title: Text(
-          p.name,
-          style: const TextStyle(fontWeight: FontWeight.w600),
-        ),
+        title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w600)),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -246,12 +331,12 @@ class _ProfileTileState extends State<_ProfileTile> {
                 p.url,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12, color: Colors.white38),
+                style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
               ),
             if (updated != null)
               Text(
                 'Updated: ${updated.toLocal().toString().substring(0, 16)}',
-                style: const TextStyle(fontSize: 11, color: Colors.white24),
+                style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
               ),
           ],
         ),
@@ -259,15 +344,17 @@ class _ProfileTileState extends State<_ProfileTile> {
           onSelected: (v) {
             switch (v) {
               case 'select':
-                widget.onSelect();
+                onSelect();
               case 'edit':
-                widget.onEdit();
+                onEdit();
               case 'editYaml':
-                widget.onEditYaml();
+                onEditYaml();
+              case 'export':
+                onExport();
               case 'refresh':
-                widget.onRefresh();
+                onRefresh();
               case 'delete':
-                widget.onDelete();
+                onDelete();
             }
           },
           itemBuilder: (_) => [
@@ -276,21 +363,22 @@ class _ProfileTileState extends State<_ProfileTile> {
             PopupMenuItem(value: 'edit', child: Text(s.edit)),
             if (p.yamlContent.isNotEmpty)
               PopupMenuItem(value: 'editYaml', child: Text(s.editYaml)),
+            if (p.yamlContent.isNotEmpty)
+              PopupMenuItem(value: 'export', child: Text(s.export)),
             PopupMenuItem(value: 'refresh', child: Text(s.refresh)),
             PopupMenuItem(value: 'delete', child: Text(s.delete)),
           ],
         ),
-        onTap: widget.onSelect,
+        onTap: onSelect,
       ),
     );
   }
 }
 
 class _SubscriptionDialog extends StatefulWidget {
-  final String? name;
-  final String? url;
+  final ClashProfile? profile;
 
-  const _SubscriptionDialog({this.name, this.url});
+  const _SubscriptionDialog({this.profile});
 
   @override
   State<_SubscriptionDialog> createState() => _SubscriptionDialogState();
@@ -303,8 +391,8 @@ class _SubscriptionDialogState extends State<_SubscriptionDialog> {
   @override
   void initState() {
     super.initState();
-    _nameCtrl = TextEditingController(text: widget.name ?? '');
-    _urlCtrl = TextEditingController(text: widget.url ?? '');
+    _nameCtrl = TextEditingController(text: widget.profile?.name ?? '');
+    _urlCtrl = TextEditingController(text: widget.profile?.url ?? '');
   }
 
   @override
@@ -314,10 +402,24 @@ class _SubscriptionDialogState extends State<_SubscriptionDialog> {
     super.dispose();
   }
 
+  Future<void> _pasteUrl() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final text = data?.text?.trim();
+    if (!mounted) return;
+    if (text == null || text.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(S.of(context).clipboardEmpty)),
+      );
+      return;
+    }
+    _urlCtrl.text = text;
+    _urlCtrl.selection = TextSelection.collapsed(offset: _urlCtrl.text.length);
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
-    final isEdit = widget.name != null;
+    final isEdit = widget.profile != null;
     return AlertDialog(
       title: Text(isEdit ? s.editSubscription : s.addSubscription),
       content: Column(
@@ -336,6 +438,11 @@ class _SubscriptionDialogState extends State<_SubscriptionDialog> {
             decoration: InputDecoration(
               labelText: s.subscriptionUrl,
               hintText: 'https://...',
+              suffixIcon: IconButton(
+                icon: const Icon(Icons.content_paste),
+                tooltip: s.pasteFromClipboard,
+                onPressed: _pasteUrl,
+              ),
             ),
           ),
         ],

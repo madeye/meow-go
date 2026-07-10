@@ -5,6 +5,7 @@ import 'screens/home_screen.dart';
 import 'screens/subscriptions_screen.dart';
 import 'screens/traffic_screen.dart';
 import 'screens/settings_screen.dart';
+import 'theme/app_theme.dart';
 
 final profileChanged = ValueNotifier<int>(0);
 
@@ -15,7 +16,6 @@ class MihomoApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const seedColor = Colors.deepPurple;
     return MaterialApp(
       title: 'Meow',
       debugShowCheckedModeBanner: false,
@@ -25,21 +25,8 @@ class MihomoApp extends StatelessWidget {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      themeMode: ThemeMode.system,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: seedColor,
-          brightness: Brightness.light,
-        ),
-      ),
-      darkTheme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: seedColor,
-          brightness: Brightness.dark,
-        ),
-      ),
+      theme: buildAppTheme(Brightness.light),
+      darkTheme: buildAppTheme(Brightness.dark),
       home: const MainScreen(),
     );
   }
@@ -72,9 +59,18 @@ class _MainScreenState extends State<MainScreen> {
         onDestinationSelected: (i) => setState(() => _currentIndex = i),
         destinations: [
           NavigationDestination(icon: const Icon(Icons.home), label: s.home),
-          NavigationDestination(icon: const Icon(Icons.dns), label: s.subscribe),
-          NavigationDestination(icon: const Icon(Icons.show_chart), label: s.traffic),
-          NavigationDestination(icon: const Icon(Icons.settings), label: s.settings),
+          NavigationDestination(
+            icon: const Icon(Icons.dns),
+            label: s.subscribe,
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.show_chart),
+            label: s.traffic,
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.settings),
+            label: s.settings,
+          ),
         ],
       ),
     );

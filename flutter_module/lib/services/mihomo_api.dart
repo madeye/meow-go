@@ -84,7 +84,7 @@ class MihomoApi {
   Future<Map<String, int>> testGroupDelay(
     String group, {
     String url = 'http://www.gstatic.com/generate_204',
-    int timeoutMs = 5000,
+    int timeoutMs = 60000, // 60s for large groups with many proxies
   }) async {
     final res = await _client.get(_uri(
       '/group/${Uri.encodeComponent(group)}/delay',

@@ -7,6 +7,7 @@ import '../services/mihomo_api.dart';
 import '../models/vpn_state.dart';
 import '../models/traffic_stats.dart';
 import '../models/profile.dart';
+import '../theme/app_theme.dart';
 import '../widgets/mode_card.dart';
 import '../widgets/proxy_groups_section.dart';
 import 'connections_screen.dart';
@@ -19,7 +20,7 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   final _vpn = VpnChannel.instance;
   VpnState _state = VpnState.stopped;
   final _traffic = ValueNotifier(const TrafficStats());
@@ -31,6 +32,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadState();
     profileChanged.addListener(_loadState);
     _stateSub = _vpn.stateStream.listen((s) async {
@@ -43,6 +45,15 @@ class _HomeScreenState extends State<HomeScreen> {
     _trafficSub = _vpn.trafficStream.listen((t) {
       if (mounted) _traffic.value = t;
     });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      // The :vpn process may have been killed while we were backgrounded.
+      // Re-query rather than trusting the cached state.
+      _loadState();
+    }
   }
 
   Future<void> _loadState() async {
@@ -89,6 +100,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     profileChanged.removeListener(_loadState);
     _stateSub?.cancel();
     _trafficSub?.cancel();
@@ -132,7 +144,21 @@ class _HomeScreenState extends State<HomeScreen> {
         slivers: [
           SliverAppBar(
             pinned: true,
-            title: Text(s.appName),
+            title: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(s.appName),
+                if (_profile != null && isOn)
+                  Text(
+                    _profile!.name,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.normal,
+                    ),
+                  ),
+              ],
+            ),
             actions: [
               if (isOn)
                 IconButton(
@@ -234,6 +260,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildStatusCard(bool isOn) {
     final s = S.of(context);
     final theme = Theme.of(context);
+    final meow = theme.extension<MeowColors>()!;
     String stateLabel(VpnState state) {
       switch (state) {
         case VpnState.idle:
@@ -249,7 +276,7 @@ class _HomeScreenState extends State<HomeScreen> {
       }
     }
 
-    final color = isOn ? theme.colorScheme.primary : theme.colorScheme.outline;
+    final color = isOn ? meow.connected : theme.colorScheme.onSurfaceVariant;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Card(
@@ -324,7 +351,7 @@ class _TrafficTile extends StatelessWidget {
         padding: const EdgeInsets.all(12),
         child: Row(
           children: [
-            Icon(icon, size: 20, color: theme.colorScheme.onSurfaceVariant),
+            Icon(icon, size: 20, color: theme.colorScheme.primary),
             const SizedBox(width: 8),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
